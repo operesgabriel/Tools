@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de Link do WhatsApp - GP Streaming</title>
+<meta name="description" content="Cole um número de telefone em qualquer formato e gere o link wa.me para abrir a conversa no WhatsApp.">
+<link rel="icon" href="https://tools.gpstreaming.com.br/img/favicon_invertido.png" media="(prefers-color-scheme: light)">
+<link rel="icon" href="https://tools.gpstreaming.com.br/img/favicon.png" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="https://tools.gpstreaming.com.br/img/apple.png">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1b1f27;--mut:#667085;--bd:#dfe3ea;--pri:#ff0000;--ok:#047857;--bad:#b42318;--warn:#b54708}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--tx:#e8ebf0;--mut:#98a2b3;--bd:#2c3340;--pri:#ff0000;--ok:#34d399;--bad:#f87171;--warn:#fbbf24}}
+*{box-sizing:border-box}
+body{margin:0;font:20px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+.logo{display:block;max-width:200px;max-height:90px;height:auto;margin:0 auto 12px}
+.logolink{display:block;width:fit-content;margin:0 auto}
+h1{font-size:1.6rem;margin:8px 0 4px}
+p.sub{color:var(--mut);margin:0 0 20px}
+section{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:1rem;margin:0 0 12px}
+label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 4px}
+input{width:100%;padding:10px 12px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px}
+input:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+button,.btn{display:block;width:100%;padding:14px;font:inherit;font-weight:600;text-align:center;text-decoration:none;background:var(--pri);color:#fff;border:0;border-radius:10px;cursor:pointer}
+button:focus-visible,.btn:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
+.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.hint{min-height:1.5em;margin:12px 0 0;font-size:.85rem;color:var(--mut)}
+.hint.warn{color:var(--warn)}
+.hint.bad{color:var(--bad)}
+#res{display:none}
+.big{font-size:1.25rem;font-weight:700;margin:0 0 8px}
+.ok{color:var(--ok)}
+.lnk{margin:0 0 16px;font:.85rem/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--mut);word-break:break-all}
+#copy{margin-top:10px}
+.note{font-size:.8rem;color:var(--mut);margin-top:16px}
+.back{display:block;width:fit-content;margin:24px auto 0;padding:12px 24px;border-radius:14px;background:var(--pri);border:3px solid var(--pri);color:#fff;font-size:1rem;font-weight:600;text-decoration:none;transition:transform .15s,filter .15s}
+.back:hover,.back:focus-visible{filter:brightness(1.1);transform:translateY(-2px);outline:none}
+.back:active{transform:translateY(0)}
+@media(prefers-reduced-motion:reduce){.back{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<a class="logolink" href="https://tools.gpstreaming.com.br">
+<picture>
+  <source srcset="https://tools.gpstreaming.com.br/img/logo.webp" media="(prefers-color-scheme: dark)">
+  <img class="logo" src="https://tools.gpstreaming.com.br/img/logo_invertido.webp" alt="Logo">
+</picture>
+</a>
+<h1>Gerador de Link do WhatsApp</h1>
+<p class="sub">Cole o número do jeito que veio, com espaço, parênteses, traço ou +55, e receba o link pronto para abrir a conversa.</p>
+
+<section>
+<h2>📱 Número de telefone</h2>
+<label for="num">Número com DDD</label>
+<input id="num" type="text" inputmode="tel" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="(41) 98475-7614" autofocus aria-describedby="hint">
+<div class="row">
+<button class="sec" id="paste" type="button">Colar</button>
+<button class="sec" id="clear" type="button">Limpar</button>
+</div>
+<p class="hint" id="hint" role="status" aria-live="polite">Digite ou cole um número com DDD.</p>
+</section>
+
+<section id="res">
+<h2>🔗 Link pronto</h2>
+<p class="big ok" id="out"></p>
+<p class="lnk" id="lnk"></p>
+<a class="btn" id="open" target="_blank" rel="noopener noreferrer">Abrir no WhatsApp</a>
+<button class="sec" id="copy" type="button">Copiar link</button>
+</section>
+
+<p class="note">O código do Brasil (55) é adicionado automaticamente. Se o número já vier com +55 ou 55, ele não é duplicado.</p>
+<a class="back" href="https://tools.gpstreaming.com.br">Voltar para Tools</a>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let link='',timer;
+
+/* Só os dígitos importam. Remove zeros à esquerda (0 + DDD, 0055…) e o 55 do país quando vem junto. */
+function parse(txt){
+  let d=txt.replace(/\D/g,'').replace(/^0+/,'');
+  if(!d)return{s:'vazio'};
+  if(d.startsWith('55')&&(d.length===12||d.length===13))d=d.slice(2);
+  if(d.length<10){
+    return{s:'erro',m:(d.length===8||d.length===9)?'Faltou o DDD antes do número.':'Faltam dígitos: use DDD + número (10 ou 11 dígitos).'};
+  }
+  if(d.length>11)return{s:'erro',m:'Há dígitos a mais: use DDD + número (10 ou 11 dígitos).'};
+  if(d[1]==='0'||+d.slice(0,2)<11)return{s:'erro',m:'DDD inválido: '+d.slice(0,2)+'.'};
+  let w='';
+  if(d.length===10&&/[6-9]/.test(d[2]))w='Número com 8 dígitos: se for celular, falta o 9 na frente.';
+  else if(d.length===11&&d[2]!=='9')w='Celulares começam com 9 depois do DDD. Confira o número.';
+  return{s:'ok',d,w};
+}
+
+function fmt(d){
+  const r=d.slice(2),c=r.length-4;
+  return '+55 ('+d.slice(0,2)+') '+r.slice(0,c)+'-'+r.slice(c);
+}
+
+function hint(msg,cls){const h=$('hint');h.textContent=msg;h.className='hint'+(cls?' '+cls:'');}
+
+function calc(){
+  const r=parse($('num').value);
+  $('copy').textContent='Copiar link';
+  if(r.s==='ok'){
+    link='https://wa.me/55'+r.d;
+    $('out').textContent=fmt(r.d);
+    $('lnk').textContent=link;
+    $('open').href=link;
+    $('res').style.display='block';
+    r.w?hint(r.w,'warn'):hint('Link pronto.');
+    return;
+  }
+  link='';
+  $('res').style.display='none';
+  r.s==='erro'?hint(r.m,'bad'):hint('Digite ou cole um número com DDD.');
+}
+
+async function copyText(t){
+  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t);
+  const a=document.createElement('textarea');
+  a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;opacity:0';
+  document.body.appendChild(a);a.select();
+  const ok=document.execCommand('copy');
+  document.body.removeChild(a);
+  if(!ok)throw new Error('copy');
+}
+
+$('num').addEventListener('input',calc);
+$('num').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&link){e.preventDefault();window.open(link,'_blank','noopener');}
+});
+$('paste').onclick=async()=>{
+  try{
+    $('num').value=(await navigator.clipboard.readText()).trim();
+    calc();$('num').focus();
+  }catch(e){
+    $('num').focus();
+    hint('O navegador bloqueou a leitura. Cole no campo com Ctrl+V.','warn');
+  }
+};
+$('clear').onclick=()=>{$('num').value='';calc();$('num').focus();};
+$('copy').onclick=async()=>{
+  const b=$('copy');
+  try{await copyText(link);b.textContent='Copiado!';}catch(e){b.textContent='Não foi possível copiar';}
+  clearTimeout(timer);
+  timer=setTimeout(()=>b.textContent='Copiar link',1500);
+};
+calc();
+</script>
+</body>
+</html>
